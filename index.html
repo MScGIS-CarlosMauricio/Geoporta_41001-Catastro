@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visor geográfico catastral de Neiva</title>
+    <link rel="stylesheet" href="/resources/ol.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: Arial, sans-serif; color: #17212b; }
+      header { padding: 12px 18px; background: #174a70; color: white; }
+      header h1 { margin: 0; font-size: 19px; }
+      header p { margin: 5px 0 0; font-size: 13px; }
+      main { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 67px); }
+      aside { overflow: auto; padding: 14px; border-right: 1px solid #d2d9df; background: #f7f9fb; }
+      #map { min-height: 320px; z-index: 1; }
+      .card { margin: 0 0 14px; padding: 12px; background: white; border: 1px solid #d9e0e5; border-radius: 5px; }
+      .card h2 { margin: 0 0 10px; font-size: 15px; }
+      label { display: block; margin-bottom: 5px; font-size: 13px; }
+      input { width: 100%; padding: 9px; border: 1px solid #aeb9c2; border-radius: 4px; }
+      select { width: 100%; padding: 9px; border: 1px solid #aeb9c2; border-radius: 4px; background: white; color: #17212b; }
+      button { width: 100%; margin-top: 8px; padding: 9px; border: 0; border-radius: 4px; background: #176b9a; color: white; cursor: pointer; }
+      button:hover { background: #10577f; }
+      button:disabled { background: #aab8c1; cursor: not-allowed; }
+      .note, #status { font-size: 12px; line-height: 1.45; }
+      .tool-actions { display: flex; gap: 7px; }
+      .tool-actions button { flex: 1; width: auto; }
+      .google-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+      .google-actions a { flex: 1; padding: 9px; border-radius: 4px; background: #176b9a; color: white; text-align: center; text-decoration: none; font-size: 13px; }
+      .google-actions a:hover { background: #10577f; }
+      .google-actions a:focus-visible { outline: 3px solid #b14d2b; outline-offset: 2px; }
+      .tool-actions button[aria-pressed="true"] { background: #b14d2b; }
+      .tool-actions button[aria-pressed="true"]:hover { background: #923d22; }
+      .layer { display: flex; align-items: start; gap: 8px; padding: 4px 0; font-size: 13px; }
+      .layer input { width: auto; margin-top: 2px; }
+      .dataset { border-left: 1px solid #d2dce4; margin: 5px 0 5px 8px; padding-left: 8px; }
+      .dataset summary { cursor: pointer; padding: 5px 0; font-size: 13px; font-weight: 600; }
+      .dataset summary input { width: auto; margin-right: 7px; }
+      .dataset .layer { margin-left: 10px; }
+      .layer-empty { color: #6b7780; }
+      .vereda-legend { margin: 6px 0 10px 20px; font-size: 12px; }
+      .vereda-legend summary { font-weight: normal; }
+      .legend-items { max-height: 200px; overflow: auto; padding-top: 6px; }
+      .legend-item { display: flex; align-items: center; gap: 7px; padding: 3px 0; }
+      .legend-swatch { width: 15px; height: 15px; flex-shrink: 0; border: 1px solid #567; }
+      #details { overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
+      #details h3 { margin: 0 0 5px; color: #174a70; font-size: 14px; }
+      .ol-popup { display: flex; flex-direction: column; width: min(460px, 42vw); min-width: 360px; max-width: calc(100vw - 24px); min-height: 0; max-height: min(78vh, 680px); overflow: hidden; padding: 16px 16px 0; background: white; border: 1px solid #b3c4d0; border-radius: 8px; box-shadow: 0 3px 15px #0004; }
+      .ol-popup[hidden] { display: none; }
+      .popup-heading { position: relative; flex: 0 0 auto; margin: 0 0 8px; padding: 0 24px 10px; border-bottom: 1px solid #e4e9ed; text-align: center; }
+      .popup-title { margin: 0; color: #202a32; font-size: 17px; font-weight: 700; line-height: 1.3; text-align: center; }
+      .popup-close { position: absolute; top: -7px; right: -9px; width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 50%; background: transparent; color: #176b9a; font-size: 22px; line-height: 1; }
+      .popup-close:hover { background: #edf4f8; color: #10577f; }
+      #popup-subtitle { margin: 4px 0 0; color: #536572; font-size: 13px; text-align: center; }
+      #popup-content { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+      .attribute-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0 2px; font-size: 13px; overflow-wrap: anywhere; }
+      .attribute-table th, .attribute-table td { text-align: left; padding: 6px 5px; vertical-align: top; }
+      .attribute-table th { width: 42%; color: #202a32; font-weight: 700; }
+      .ol-popup > .note { flex: 0 0 auto; margin: 0; padding: 10px 0 12px; border-top: 1px solid #e4e9ed; background: white; color: #586873; }
+      #viewport-status { font-size: 12px; line-height: 1.45; color: #425968; }
+      @media (max-width: 760px) {
+        #map .ol-viewport { overflow: visible !important; }
+        .ol-popup { width: min(460px, var(--popup-map-width, 620px)); min-width: 0; max-height: min(72vh, var(--popup-map-max-height, 620px), 620px); }
+      }
+      @media (max-width: 760px) {
+        main { grid-template-columns: 1fr; grid-template-rows: 42vh 1fr; height: calc(100vh - 67px); }
+        aside { order: 2; border-right: 0; border-top: 1px solid #d2d9df; }
+        #map { order: 1; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Visor geográfico catastral de Neiva</h1>
+      <p>Información pública con corte al 30 de noviembre de 2026 · cruce R1/R2: 30 de septiembre de 2026</p>
+    </header>
+    <main>
+      <aside>
+        <section class="card">
+          <h2>Consultar predio</h2>
+          <form id="search-form">
+            <label for="query">Número predial Nacional a 30 dígitos o inicio de la dirección tal como aparece en el recibo de impuesto predial</label>
+            <input id="query" autocomplete="off" minlength="4" maxlength="80" required />
+            <button type="submit">Buscar</button>
+          </form>
+          <p id="status" aria-live="polite">Cargando capas geográficas…</p>
+          <p class="note">Consulta pública informativa de solo lectura. No incluye propietarios, documentos de identidad, matrículas inmobiliarias ni avalúos. Las direcciones no estándar se omiten. Los códigos económicos R1 y la destinación GDB se muestran por separado, sin homologación automática.</p>
+        </section>
+        <section class="card">
+          <h2>Mapa base</h2>
+          <label for="basemap">Escoger fondo cartográfico</label>
+          <select id="basemap">
+            <option value="osm">Calles · OpenStreetMap</option>
+            <option value="osm-humanitarian">Humanitario · OpenStreetMap HOT</option>
+            <option value="carto-light">Calles claro · CARTO</option>
+            <option value="carto-dark">Calles oscuro · CARTO</option>
+            <option value="satellite">Imagen satelital · Esri</option>
+            <option value="topographic">Mapa topográfico · Esri</option>
+            <option value="terrain">Relieve sombreado · Esri</option>
+            <option value="none">Sin mapa base</option>
+          </select>
+          <p id="basemap-status" class="note" role="status">Los mapas base externos requieren conexión a Internet. Sus imágenes no corresponden necesariamente a la vigencia catastral 2026.</p>
+        </section>
+        <section class="card">
+          <h2>Capas</h2>
+          <div id="layers"></div>
+          <p id="viewport-status" role="status">Acerque el mapa al nivel 16 para ver las capas de Unidad Espacial.</p>
+          <p class="note">Se muestran geometrías existentes y vinculadas a predios. La GDB incluye registros de unidades sin geometría; no se dibujan ubicaciones supuestas.</p>
+          <p class="note">Etiquetas: cuatro dígitos del predio y direcciones desde zoom 18; manzanas y nomenclatura vial desde zoom 16. Se ocultan al alejar y cuando se superponen.</p>
+        </section>
+        <section class="card">
+          <h2>Medir en el mapa</h2>
+          <div class="tool-actions">
+            <button id="measure-length" type="button" aria-pressed="false">Distancia</button>
+            <button id="measure-area" type="button" aria-pressed="false">Área</button>
+          </div>
+          <button id="measure-clear" type="button">Limpiar mediciones</button>
+          <p id="measure-status" class="note" role="status">Seleccione distancia o área y dibuje sobre el mapa. Las áreas urbanas se expresan en m² y las rurales en ha.</p>
+          <p class="note">Medición geográfica aproximada; no reemplaza el área catastral oficial.</p>
+        </section>
+        <section class="card">
+          <h2>Resultado seleccionado</h2>
+          <div id="details">Seleccione una geometría o realice una consulta.</div>
+          <div class="tool-actions">
+            <button id="download-geojson" type="button" disabled>Descargar GeoJSON</button>
+            <button id="download-shapefile" type="button" disabled>Descargar SHP (.zip)</button>
+          </div>
+          <p class="note">El Shapefile se descarga comprimido en ZIP e incluye sus archivos auxiliares.</p>
+        </section>
+      </aside>
+      <div id="map" aria-label="Mapa catastral interactivo"></div>
+    </main>
+    <div id="popup" class="ol-popup" role="dialog" aria-label="Ficha del elemento seleccionado" hidden>
+      <div class="popup-heading">
+        <button id="popup-close" class="popup-close" aria-label="Cerrar ficha" type="button">×</button>
+        <h2 id="popup-title" class="popup-title">Información catastral</h2>
+        <p id="popup-subtitle" hidden></p>
+      </div>
+      <div id="popup-content"></div>
+      <p class="note">Fuente de información: GDB con corte al 30 de noviembre de 2026 y Registros Catastrales 1 y 2 con corte a septiembre de 2026. Consulta informativa; no constituye certificación catastral, Instituto Geográfico Agustín Codazzi - IGAC -- Subdirección de Gestión Catastral - SGC.</p>
+    </div>
+    <script src="/resources/ol.js"></script>
+    <script src="/cliente_supabase.js"></script>
+    <script src="/resources/shpwrite.js"></script>
+    <script>
+      const statusEl = document.getElementById("status");
+      const detailsEl = document.getElementById("details");
+      const layersEl = document.getElementById("layers");
+      const viewportStatus = document.getElementById("viewport-status");
+      const parcelSource = new ol.source.Vector();
+      const buildingSource = new ol.source.Vector();
+      const PARCEL_LABEL_ZOOM = 18;
+      const BLOCK_LABEL_ZOOM = 16;
+      const parcelStyles = new Map();
+      const blockStyles = new Map();
+      let selectedParcelNpn = null;
+      const registerSupplementProperties = new Map();
+      const registerSupplementLoadedPrefixes = new Set();
+      const registerSupplementShardRequests = new Map();
+      let registerSupplementManifestRequest = null;
+      let parcelPopupRequest = 0;
+
+      const hatchCanvas = document.createElement("canvas");
+      hatchCanvas.width = 8;
+      hatchCanvas.height = 8;
+      const hatchContext = hatchCanvas.getContext("2d");
+      hatchContext.strokeStyle = "rgba(180, 57, 46, 0.72)";
+      hatchContext.lineWidth = 1;
+      hatchContext.beginPath();
+      hatchContext.moveTo(0, 8);
+      hatchContext.lineTo(8, 0);
+      hatchContext.stroke();
+      const constructionHatch = hatchContext.createPattern(hatchCanvas, "repeat");
+
+      function codeLabel(code, parcel) {
+        const value = String(code ?? "").trim();
+        if (parcel) return /^\d{30}$/.test(value) ? value.slice(17, 21) : "";
+        return /^\d{17}$/.test(value) ? value.slice(-4) : "";
+      }
+
+      function cadastralStyle(feature, resolution, parcel) {
+        const zoom = Math.log2(156543.03392804097 / resolution);
+        const threshold = parcel ? PARCEL_LABEL_ZOOM : BLOCK_LABEL_ZOOM;
+        const text = zoom >= threshold - 0.000001
+          ? codeLabel(feature.get(parcel ? "npn" : "codigo"), parcel) : "";
+        const cache = parcel ? parcelStyles : blockStyles;
+        const selected = parcel && feature.get("npn") === selectedParcelNpn;
+        const cacheKey = `${selected ? "selected" : "normal"}:${text}`;
+        if (!cache.has(cacheKey)) {
+          const label = text ? new ol.style.Text({
+              text,
+              font: selected ? "bold 13px Arial" : parcel ? "600 12px Arial" : "bold 14px Arial",
+              fill: new ol.style.Fill({ color: selected ? "#493500" : parcel ? "#50585d" : "#153f65" }),
+              stroke: new ol.style.Stroke({ color: "#ffffff", width: 3 }),
+              overflow: false,
+              padding: [2, 2, 2, 2]
+            }) : undefined;
+          if (selected) {
+            cache.set(cacheKey, [
+              new ol.style.Style({
+                fill: new ol.style.Fill({ color: "rgba(255, 221, 87, 0.38)" }),
+                stroke: new ol.style.Stroke({ color: "#ffffff", width: 7 })
+              }),
+              new ol.style.Style({
+                fill: new ol.style.Fill({ color: "rgba(255, 205, 40, 0.5)" }),
+                stroke: new ol.style.Stroke({ color: "#e07b00", width: 3 }),
+                text: label
+              })
+            ]);
+          } else {
+            cache.set(cacheKey, new ol.style.Style({
+              fill: new ol.style.Fill({ color: parcel ? "rgba(128, 137, 143, 0.16)" : "rgba(61, 112, 151, 0.04)" }),
+              stroke: new ol.style.Stroke({ color: parcel ? "#858d92" : "#32628a", width: parcel ? 1.5 : 1.5 }),
+              text: label
+            }));
+          }
+        }
+        return cache.get(cacheKey);
+      }
+
+      const parcelLayer = new ol.layer.Vector({
+        zIndex: 30,
+        declutter: true,
+        source: parcelSource,
+        visible: true,
+        style: (feature, resolution) => cadastralStyle(feature, resolution, true)
+      });
+      const buildingLayer = new ol.layer.Vector({
+        zIndex: 31,
+        source: buildingSource,
+        visible: true,
+        style: new ol.style.Style({
+          fill: new ol.style.Fill({ color: constructionHatch }),
+          stroke: new ol.style.Stroke({ color: "#9d251b", width: 1.8 })
+        })
+      });
+      const basemapLayers = {
+        osm: new ol.layer.Tile({
+          source: new ol.source.OSM(),
+          visible: true,
+          zIndex: 0
+        }),
+        "osm-humanitarian": new ol.layer.Tile({
+          source: new ol.source.XYZ({
+            url: "https://{a-c}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+            attributions: "Tiles style by Humanitarian OpenStreetMap Team, data &copy; OpenStreetMap contributors",
+            maxZoom: 19
+          }),
+          visible: false,
+          zIndex: 0
+        }),
+        "carto-light": new ol.layer.Tile({
+          source: new ol.source.XYZ({
+            url: "https://{a-d}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+            attributions: "&copy; OpenStreetMap contributors &copy; CARTO",
+            maxZoom: 20
+          }),
+          visible: false,
+          zIndex: 0
+        }),
+        "carto-dark": new ol.layer.Tile({
+          source: new ol.source.XYZ({
+            url: "https://{a-d}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+            attributions: "&copy; OpenStreetMap contributors &copy; CARTO",
+            maxZoom: 20
+          }),
+          visible: false,
+          zIndex: 0
+        }),
+        satellite: new ol.layer.Tile({
+          source: new ol.source.XYZ({
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            attributions: "Tiles &copy; Esri &mdash; Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+            maxZoom: 19
+          }),
+          visible: false,
+          zIndex: 0
+        }),
+        topographic: new ol.layer.Tile({
+          source: new ol.source.XYZ({
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+            attributions: "Tiles &copy; Esri &mdash; Sources: Esri, HERE, Garmin, USGS, and the GIS User Community",
+            maxZoom: 19
+          }),
+          visible: false,
+          zIndex: 0
+        }),
+        terrain: new ol.layer.Tile({
+          source: new ol.source.XYZ({
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}",
+            attributions: "Tiles &copy; Esri",
+            maxZoom: 13
+          }),
+          visible: false,
+          zIndex: 0
+        })
+      };
+      const basemapSelect = document.getElementById("basemap");
+      const basemapStatus = document.getElementById("basemap-status");
+      const basemapNote = basemapStatus.textContent;
+      basemapSelect.addEventListener("change", () => {
+        for (const [name, layer] of Object.entries(basemapLayers)) {
+          layer.setVisible(name === basemapSelect.value);
+        }
+        basemapStatus.textContent = basemapSelect.value === "none"
+          ? "Sin mapa base. Las capas catastrales continúan disponibles."
+          : basemapNote;
+      });
+      for (const [name, layer] of Object.entries(basemapLayers)) {
+        layer.getSource().on("tileloaderror", () => {
+          if (basemapSelect.value === name) {
+            basemapStatus.textContent = "No se pudieron cargar algunas imágenes del mapa base. Revise su conexión o seleccione otro fondo; las capas catastrales siguen disponibles.";
+          }
+        });
+      }
+      const map = new ol.Map({
+        target: "map",
+        layers: [
+          ...Object.values(basemapLayers),
+          parcelLayer,
+          buildingLayer
+        ],
+        view: new ol.View({
+          center: ol.proj.fromLonLat([-75.281, 2.934]),
+          zoom: 11
+        })
+      });
+      const reader = new ol.format.GeoJSON();
+      const popupEl = document.getElementById("popup");
+      const popupContent = document.getElementById("popup-content");
+      const popupTitle = document.getElementById("popup-title");
+      const popupSubtitle = document.getElementById("popup-subtitle");
+      const popup = new ol.Overlay({
+        element: popupEl,
+        positioning: "center-left",
+        offset: [14, 0]
+      });
+      map.addOverlay(popup);
+      function positionPopup(coordinate, geometry) {
+        const [width, height] = map.getSize();
+        if (window.matchMedia("(max-width: 760px)").matches) {
+          if (geometry) {
+            map.getView().fit(geometry.getExtent(), {
+              padding: [20, 20, 20, 20],
+              maxZoom: 19
+            });
+          }
+          const mapRect = map.getTargetElement().getBoundingClientRect();
+          const availableHeight = Math.max(180, window.innerHeight - mapRect.bottom - 12);
+          popupEl.style.setProperty("--popup-map-width", `${Math.max(180, width - 24)}px`);
+          popupEl.style.setProperty("--popup-map-max-height", `${availableHeight}px`);
+          popup.setPositioning("top-left");
+          popup.setOffset([12, 12]);
+          popup.setPosition(map.getCoordinateFromPixel([0, height - 12]));
+          return;
+        }
+        popupEl.style.removeProperty("--popup-map-width");
+        popupEl.style.removeProperty("--popup-map-max-height");
+        const popupWidth = Math.min(460, width * 0.42);
+        const placeAtRight = () => {
+          const size = map.getSize();
+          popup.setPositioning("top-right");
+          popup.setOffset([-12, 12]);
+          popup.setPosition(map.getCoordinateFromPixel([size[0] - 12, 12]));
+        };
+        if (geometry) {
+          map.once("moveend", placeAtRight);
+          map.getView().fit(geometry.getExtent(), {
+            padding: [24, Math.ceil(popupWidth) + 36, 24, 24],
+            maxZoom: 19,
+            duration: 250
+          });
+        }
+        placeAtRight();
+      }
+      const measureSource = new ol.source.Vector();
+      const measureLayer = new ol.layer.Vector({
+        source: measureSource,
+        style: (feature) => new ol.style.Style({
+          fill: new ol.style.Fill({ color: "rgba(235, 159, 42, 0.18)" }),
+          stroke: new ol.style.Stroke({ color: "#b14d2b", width: 3, lineDash: [8, 5] }),
+          image: new ol.style.Circle({
+            radius: 5,
+            fill: new ol.style.Fill({ color: "#b14d2b" }),
+            stroke: new ol.style.Stroke({ color: "#fff", width: 2 })
+          }),
+          text: feature.get("measureLabel") ? new ol.style.Text({
+            text: feature.get("measureLabel"),
+            font: "600 13px Arial",
+            offsetY: -12,
+            fill: new ol.style.Fill({ color: "#71341f" }),
+            stroke: new ol.style.Stroke({ color: "#fff", width: 3 })
+          }) : undefined
+        }),
+        zIndex: 100
+      });
+      map.addLayer(measureLayer);
+      let urbanPerimeterLayer = null;
+      let measureInteraction = null;
+      let selectedPredios = [];
+      const labels = {
+        area_terreno_gdb: "Área de terreno en GDB de noviembre (m²)",
+        area_actualizada_r1: "Área adoptada de R1 septiembre",
+        destino_codigo_r1: "Código de destino económico R1 septiembre",
+        area_construida_predial_r1: "Área construida total predial R1 (m²)",
+        npn_anterior_r1: "Código anterior R1 (sin recortar)",
+        coincide_r1: "Coincide con R1",
+        coincide_r2: "Coincide con R2",
+        registros_r2: "Filas técnicas R2 del predio",
+        conflictos_r1: "Campos R1 que requieren revisión",
+        fuente_direccion: "Fuente de la dirección",
+        corte_geometria: "Corte de la geometría",
+        corte_registros: "Corte del cruce R1/R2",
+        npn: "Número predial nacional",        npn: "Número predial nacional",
+        npn_anterior: "Número predial anterior",
+        direccion: "Dirección",
+        principal: "Dirección principal",
+        tipo_via: "Tipo de vía",
+        numero_via: "Número de vía",
+        nomenclatura: "Nomenclatura vial",
+        destinacion: "Destinación económica del predio",
+        area_construida: "Área construida de unidades vinculadas a esta construcción (m²)",
+        estado_area_construida: "Cobertura del área de construcción",
+        area_construida_predio: "Suma de áreas de unidades vinculadas al predio (m²; no solo esta construcción)",
+        uso_construccion: "Uso de unidades vinculadas a esta construcción",
+        area_terreno: "Área catastral del terreno (m²)",
+        tipo: "Tipo de construcción",
+        dominio: "Dominio",
+        pisos: "Pisos",
+        sotanos: "Sótanos",
+        altura: "Altura de construcción (m)",
+        fuente_altura: "Procedencia de la altura",
+        tipo_planta: "Tipo de planta",
+        planta_ubicacion: "Ubicación de planta",
+        codigo: "Código",
+        nombre: "Nombre geográfico",
+        codigo_zona_fisica: "Código de zona física",
+        codigo_zona_geoeconomica: "Código de zona geoeconómica",
+        subzona_fisica: "Subzona física",
+        vigencia: "Vigencia",
+        servicio_publico: "Servicios públicos",
+        influencia_vial: "Influencia vial",
+        uso_actual_suelo: "Uso actual del suelo",
+        norma_uso_suelo: "Norma de uso del suelo",
+        tipificacion_construccion: "Tipificación de construcción",
+        topografia: "Topografía",
+        area_homogenea_tierra: "Área homogénea de tierra",
+        disponibilidad_agua: "Disponibilidad de agua",
+        zona: "Zona",
+        codigo_departamento: "Código de departamento",
+        codigo_municipio: "Código de municipio"
+      };
+
+      function attributeTable(properties, fields = labels) {
+        const table = document.createElement("table");
+        table.className = "attribute-table";
+        for (const [key, label] of Object.entries(fields)) {
+          const value = properties[key];
+          if (value === undefined && fields !== parcelLabels) continue;
+          const row = document.createElement("tr");
+          const heading = document.createElement("th");
+          heading.scope = "row";
+          heading.textContent = label;
+          const cell = document.createElement("td");
+          cell.textContent = value === undefined || value === null || value === "" ? "Sin información en la fuente"
+            : key === "principal" ? (Number(value) === 1 ? "Sí" : "No") : String(value);
+          row.append(heading, cell);
+          table.appendChild(row);
+        }
+        return table;
+      }
+
+      const parcelLabels = {
+        npn: "Número predial nacional",
+        npn_anterior: "Número predial anterior",
+        direccion: "Dirección",
+        area_terreno: "Área catastral del terreno (m²)",
+        area_construida: "Área construida (m²)",
+        codigo_destino: "Código del destino económico",
+        destinacion: "Destinación económica del predio",
+        codigo_uso: "Código de uso",
+        uso: "Uso",
+        pisos: "Pisos",
+        habitaciones: "Habitaciones",
+        banos: "Baños",
+        locales: "Locales",
+        puntaje: "Puntaje"
+      };
+
+      function propertyValues(features, keys) {
+        const values = [];
+        for (const feature of features) {
+          for (const key of keys) {
+            const value = feature.get(key);
+            if (value !== undefined && value !== null && String(value).trim() !== "") {
+              const normalized = String(value).trim();
+              if (!values.includes(normalized)) values.push(normalized);
+            }
+          }
+        }
+        return values.length ? values.join("; ") : null;
+      }
+
+      function firstAvailableValue(...values) {
+        return values.find((value) => value !== undefined && value !== null
+          && (typeof value !== "string" || value.trim() !== "")) ?? null;
+      }
+
+      function parcelProperties(parcel, buildings = []) {
+        const values = Object.fromEntries(Object.keys(parcelLabels).map((key) => [key, null]));
+        const registerProperties = registerSupplementProperties.get(parcel.get("npn")) ?? {};
+        values.npn = parcel.get("npn");
+        values.npn_anterior = firstAvailableValue(
+          parcel.get("npn_anterior"),
+          registerProperties.npn_anterior
+        );
+        values.direccion = firstAvailableValue(
+          parcel.get("direccion"),
+          registerProperties.direccion
+        );
+        values.area_terreno = firstAvailableValue(
+          parcel.get("area_terreno"),
+          registerProperties.area_terreno
+        );
+        values.area_construida = firstAvailableValue(
+          parcel.get("area_construida_predial_r1"),
+          propertyValues(buildings, ["area_construida_predio"])
+        );
+        if (values.area_construida === null) {
+          const buildingAreas = buildings.map((feature) => feature.get("area_construida"));
+          if (buildingAreas.length && buildingAreas.every((area) => area !== null
+            && area !== undefined && area !== "" && Number.isFinite(Number(area)))) {
+            values.area_construida = buildingAreas.reduce((total, area) => total + Number(area), 0);
+          }
+        }
+        values.area_construida = firstAvailableValue(
+          values.area_construida,
+          registerProperties.area_construida
+        );
+        values.codigo_destino = firstAvailableValue(
+          parcel.get("destino_codigo_r1"),
+          parcel.get("destino_codigo_actual"),
+          registerProperties.codigo_destino
+        );
+        values.destinacion = firstAvailableValue(
+          parcel.get("destinacion"),
+          registerProperties.destinacion
+        );
+        values.codigo_uso = firstAvailableValue(
+          propertyValues(
+            [parcel, ...buildings],
+            ["codigo_uso", "uso_codigo", "codigo_uso_1", "codigo_uso_2", "codigo_uso_3"]
+          ),
+          registerProperties.codigo_uso
+        );
+        values.uso = propertyValues(
+          [parcel, ...buildings],
+          ["uso_descripcion", "uso_construccion", "uso"]
+        ) ?? registerProperties.uso;
+        values.pisos = propertyValues(
+          [parcel, ...buildings],
+          ["pisos", "pisos_1", "pisos_2", "pisos_3"]
+        ) ?? registerProperties.pisos;
+        values.habitaciones = propertyValues(
+          [parcel, ...buildings],
+          ["habitaciones", "habitaciones_1", "habitaciones_2", "habitaciones_3"]
+        ) ?? registerProperties.habitaciones;
+        values.banos = propertyValues(
+          [parcel, ...buildings],
+          ["banos", "banios", "banos_1", "banos_2", "banos_3"]
+        ) ?? registerProperties.banos;
+        values.locales = propertyValues(
+          [parcel, ...buildings],
+          ["locales", "locales_1", "locales_2", "locales_3"]
+        ) ?? registerProperties.locales;
+        values.puntaje = propertyValues([parcel, ...buildings], ["puntaje"])
+          ?? registerProperties.puntaje;
+        return values;
+      }
+
+      async function loadRegisterSupplement(predios) {
+        const npns = [...new Set(predios.map((feature) => feature.get("npn"))
+          .filter((npn) => typeof npn === "string" && /^\d{30}$/.test(npn)))];
+        const prefixes = [...new Set(npns.map((npn) => npn.slice(0, 10)))]
+          .filter((prefix) => !registerSupplementLoadedPrefixes.has(prefix));
+        if (!prefixes.length) return;
+
+        if (!registerSupplementManifestRequest) {
+          registerSupplementManifestRequest = fetch("/resources/registro_r1_r2/manifest.json")
+            .then((response) => {
+              if (!response.ok) throw new Error("No fue posible consultar el índice de los registros R1/R2.");
+              return response.json();
+            })
+            .then((manifest) => {
+              if (!Array.isArray(manifest) || manifest.some(
+                (prefix) => typeof prefix !== "string" || !/^\d{10}$/.test(prefix)
+              )) {
+                throw new Error("El índice de los registros R1/R2 tiene un formato inválido.");
+              }
+              return new Set(manifest);
+            })
+            .catch((error) => {
+              registerSupplementManifestRequest = null;
+              throw error;
+            });
+        }
+        const manifest = await registerSupplementManifestRequest;
+        await Promise.all(prefixes.map(async (prefix) => {
+          if (!manifest.has(prefix)) {
+            registerSupplementLoadedPrefixes.add(prefix);
+            return;
+          }
+          let request = registerSupplementShardRequests.get(prefix);
+          if (!request) {
+            request = fetch(`/resources/registro_r1_r2/${prefix}.json`)
+              .then((response) => {
+                if (!response.ok) throw new Error(`No fue posible cargar el complemento R1/R2 ${prefix}.`);
+                return response.json();
+              })
+              .then((records) => {
+                if (!Array.isArray(records) || records.some(
+                  (record) => !Array.isArray(record) || record.length !== 14
+                    || typeof record[0] !== "string" || !/^\d{30}$/.test(record[0])
+                )) {
+                  throw new Error(`El complemento R1/R2 ${prefix} tiene un formato inválido.`);
+                }
+                for (const [
+                  npn, codigoUso, uso, codigoDestino, destinacion,
+                  areaTerreno, areaConstruida, habitaciones, banos, locales, pisos, puntaje,
+                  direccion, npnAnterior
+                ] of records) {
+                  registerSupplementProperties.set(npn, {
+                    codigo_uso: codigoUso,
+                    uso,
+                    codigo_destino: codigoDestino,
+                    destinacion,
+                    area_terreno: areaTerreno,
+                    area_construida: areaConstruida,
+                    habitaciones,
+                    banos,
+                    locales,
+                    pisos,
+                    puntaje,
+                    direccion,
+                    npn_anterior: npnAnterior
+                  });
+                }
+                registerSupplementLoadedPrefixes.add(prefix);
+              })
+              .catch((error) => {
+                registerSupplementShardRequests.delete(prefix);
+                throw error;
+              });
+            registerSupplementShardRequests.set(prefix, request);
+          }
+          await request;
+        }));
+      }
+
+      function parcelGoogleUrls(feature) {
+        const geometry = feature.getGeometry();
+        let coordinate;
+        if (geometry?.getType() === "Polygon") {
+          coordinate = geometry.getInteriorPoint().getCoordinates();
+        } else if (geometry?.getType() === "MultiPolygon") {
+          const points = geometry.getInteriorPoints().getCoordinates();
+          coordinate = points.reduce((largest, point) =>
+            !largest || point[2] > largest[2] ? point : largest, null);
+        }
+        if (!coordinate || !coordinate.slice(0, 2).every(Number.isFinite)) {
+          return null;
+        }
+        const [longitude, latitude] = ol.proj.toLonLat(
+          coordinate.slice(0, 2), map.getView().getProjection()
+        );
+        if (!Number.isFinite(longitude) || !Number.isFinite(latitude)
+            || Math.abs(longitude) > 180 || Math.abs(latitude) > 90) {
+          return null;
+        }
+        const location = `${latitude.toFixed(7)},${longitude.toFixed(7)}`;
+        const maps = new URL("https://www.google.com/maps/search/");
+        maps.search = new URLSearchParams({ api: "1", query: location }).toString();
+        const streetView = new URL("https://www.google.com/maps/@");
+        streetView.search = new URLSearchParams({
+          api: "1", map_action: "pano", viewpoint: location
+        }).toString();
+        return { maps: maps.href, streetView: streetView.href };
+      }
+
+      function parcelGoogleLinks(feature) {
+        const section = document.createElement("div");
+        const note = document.createElement("p");
+        note.className = "note";
+        const urls = parcelGoogleUrls(feature);
+        if (!urls) {
+          note.textContent = "No se puede abrir Google: el predio no tiene una ubicación geográfica válida.";
+          section.append(note);
+          return section;
+        }
+        const actions = document.createElement("div");
+        actions.className = "google-actions";
+        for (const [label, href] of [
+          ["Ver en Google Maps", urls.maps],
+          ["Ver Street View", urls.streetView]
+        ]) {
+          const link = document.createElement("a");
+          link.textContent = label;
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.setAttribute("aria-label", `${label} (abre en otra pestaña)`);
+          actions.append(link);
+        }
+        note.textContent = "Abre Google en otra pestaña con la ubicación aproximada del predio, sin enviar sus atributos. Street View depende de la cobertura y puede no mostrar la fachada exacta. Las imágenes pueden tener otra fecha.";
+        section.append(actions, note);
+        return section;
+      }
+
+      function predialTable(properties, feature) {
+        const table = attributeTable(properties, parcelLabels);
+        const section = document.createElement("section");
+        const heading = document.createElement("h3");
+        heading.textContent = "Información predial Municipio de Neiva - Huila";
+        const dane = document.createElement("p");
+        dane.className = "popup-subtitle";
+        dane.textContent = "Código DANE: 41001";
+        section.append(heading, dane, parcelGoogleLinks(feature), table);
+        return { section, table };
+      }
+
+      function showParcelDetails(feature, coordinate) {
+        const npn = feature.get("npn");
+        const searchedBuildings = buildingSource.getFeatures()
+          .filter((building) => building.get("npn") === npn);
+        const viewportBuildings = detailLayers.construcciones?.getSource().getFeatures()
+          .filter((building) => building.get("npn") === npn) ?? [];
+        const relatedBuildings = searchedBuildings.length ? searchedBuildings : viewportBuildings;
+        const properties = parcelProperties(feature, relatedBuildings);
+        const { section, table } = predialTable(properties, feature);
+        popupTitle.textContent = "Información predial Municipio de Neiva - Huila";
+        popupSubtitle.textContent = "Código DANE: 41001";
+        popupSubtitle.hidden = false;
+        popupContent.replaceChildren(parcelGoogleLinks(feature), table.cloneNode(true));
+        detailsEl.replaceChildren(section);
+        popupEl.hidden = false;
+        positionPopup(coordinate, feature.getGeometry());
+      }
+
+      function showDetails(feature, coordinate, title = "Información del predio") {
+        const table = attributeTable(feature.getProperties());
+        popupTitle.textContent = title;
+        popupSubtitle.hidden = true;
+        popupContent.replaceChildren(table);
+        detailsEl.replaceChildren(table.cloneNode(true));
+        popupEl.hidden = false;
+        positionPopup(coordinate, feature.getGeometry());
+      }
+
+      document.getElementById("popup-close").addEventListener("click", () => {
+        popup.setPosition(undefined);
+        popupEl.hidden = true;
+      });
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportFilename() {
+        const npn = selectedPredios[0]?.get("npn");
+        return String(npn || "predios_consultados").replace(/[^a-zA-Z0-9_-]/g, "_");
+      }
+
+      function exportGeoJSON() {
+        if (!selectedPredios.length) return;
+        const collection = reader.writeFeaturesObject(selectedPredios, {
+          featureProjection: map.getView().getProjection(),
+          dataProjection: "EPSG:4326"
+        });
+        collection.features.forEach((feature, index) => {
+          feature.properties = {
+            codigo_dane: "41001",
+            ...parcelProperties(
+            selectedPredios[index],
+            buildingSource.getFeatures().filter(
+              (building) => building.get("npn") === selectedPredios[index].get("npn")
+            )
+            )
+          };
+        });
+        downloadBlob(
+          new Blob([JSON.stringify(collection, null, 2)], { type: "application/geo+json" }),
+          `${exportFilename()}.geojson`
+        );
+      }
+
+      async function exportShapefile() {
+        if (!selectedPredios.length) return;
+        const filename = exportFilename();
+        const collection = reader.writeFeaturesObject(selectedPredios, {
+          featureProjection: map.getView().getProjection(),
+          dataProjection: "EPSG:4326"
+        });
+        const dbfFields = {
+          codigo_dane: "COD_DANE",
+          npn: "NPN",
+          npn_anterior: "NPN_ANT",
+          direccion: "DIRECCION",
+          area_terreno: "AREA_TER",
+          area_construida: "AREA_CONS",
+          codigo_destino: "COD_DEST",
+          destinacion: "DESTINO",
+          codigo_uso: "COD_USO",
+          uso: "USO",
+          pisos: "PISOS",
+          habitaciones: "HABITAC",
+          banos: "BANOS",
+          locales: "LOCALES",
+          puntaje: "PUNTAJE"
+        };
+        collection.features.forEach((feature, index) => {
+          const properties = {
+            codigo_dane: "41001",
+            ...parcelProperties(
+            selectedPredios[index],
+            buildingSource.getFeatures().filter(
+              (building) => building.get("npn") === selectedPredios[index].get("npn")
+            )
+            )
+          };
+          feature.properties = Object.fromEntries(
+            Object.entries(dbfFields).map(([field, dbfField]) => [dbfField, properties[field]])
+          );
+        });
+        const blob = await shpwrite.zip(collection, {
+          folder: filename,
+          outputType: "blob",
+          compression: "STORE",
+          types: { polygon: "predios" }
+        });
+        downloadBlob(blob, `${filename}.zip`);
+      }
+
+      document.getElementById("download-geojson").addEventListener("click", exportGeoJSON);
+      document.getElementById("download-shapefile").addEventListener("click", () => {
+        exportShapefile().catch((error) => {
+          statusEl.textContent = `No fue posible generar el Shapefile: ${error.message}`;
+        });
+      });
+
+      function setMeasureMode(type) {
+        const activeType = measureInteraction?.get("type");
+        if (measureInteraction) {
+          map.removeInteraction(measureInteraction);
+          measureInteraction = null;
+        }
+        const lengthButton = document.getElementById("measure-length");
+        const areaButton = document.getElementById("measure-area");
+        const requestedButton = type === "LineString" ? lengthButton : areaButton;
+        const isStopping = activeType === type;
+        lengthButton.setAttribute("aria-pressed", String(!isStopping && type === "LineString"));
+        areaButton.setAttribute("aria-pressed", String(!isStopping && type === "Polygon"));
+        if (isStopping) {
+          measureStatus.textContent = "Medición detenida. Elija una herramienta para continuar.";
+          return;
+        }
+        measureInteraction = new ol.interaction.Draw({
+          source: measureSource,
+          type
+        });
+        measureInteraction.set("type", type);
+        measureInteraction.on("drawend", (event) => {
+          const geometry = event.feature.getGeometry();
+          if (type === "LineString") {
+            const length = ol.sphere.getLength(geometry, {
+              projection: map.getView().getProjection()
+            });
+            const label = length >= 1000
+              ? `${(length / 1000).toLocaleString("es-CO", { maximumFractionDigits: 2 })} km`
+              : `${length.toLocaleString("es-CO", { maximumFractionDigits: 2 })} m`;
+            event.feature.set("measureLabel", label);
+            measureStatus.textContent = `Distancia: ${label}.`;
+          } else {
+            const area = ol.sphere.getArea(geometry, {
+              projection: map.getView().getProjection()
+            });
+            const interiorPoint = geometry.getInteriorPoint().getCoordinates();
+            const isUrban = urbanPerimeterLayer?.getSource().getFeatures()
+              .some((feature) => feature.getGeometry().intersectsCoordinate(interiorPoint));
+            const label = isUrban === true
+              ? `${area.toLocaleString("es-CO", { maximumFractionDigits: 2 })} m²`
+              : isUrban === false
+                ? `${(area / 10000).toLocaleString("es-CO", { maximumFractionDigits: 4 })} ha`
+                : `${area.toLocaleString("es-CO", { maximumFractionDigits: 2 })} m²`;
+            event.feature.set("measureLabel", label);
+            measureStatus.textContent = isUrban === null || isUrban === undefined
+              ? `Área: ${label}. No se pudo clasificar como urbana o rural; se muestra en m².`
+              : `Área ${isUrban ? "urbana" : "rural"}: ${label}.`;
+          }
+          event.feature.changed();
+          measureLayer.changed();
+        });
+        map.addInteraction(measureInteraction);
+        requestedButton.focus();
+        measureStatus.textContent = type === "LineString"
+          ? "Trace la distancia en el mapa; haga doble clic para terminar."
+          : "Dibuje el polígono en el mapa; haga doble clic para terminar.";
+      }
+
+      const measureStatus = document.getElementById("measure-status");
+      document.getElementById("measure-length").addEventListener("click", () => setMeasureMode("LineString"));
+      document.getElementById("measure-area").addEventListener("click", () => setMeasureMode("Polygon"));
+      document.getElementById("measure-clear").addEventListener("click", () => {
+        if (measureInteraction) {
+          map.removeInteraction(measureInteraction);
+          measureInteraction = null;
+        }
+        document.getElementById("measure-length").setAttribute("aria-pressed", "false");
+        document.getElementById("measure-area").setAttribute("aria-pressed", "false");
+        measureSource.clear();
+        measureStatus.textContent = "Mediciones eliminadas. Seleccione distancia o área para medir.";
+      });
+
+      const detailLayers = {};
+      const datasetControls = new Map();
+      const rootTree = document.createElement("details");
+      rootTree.className = "dataset";
+      rootTree.open = true;
+      const rootSummary = document.createElement("summary");
+      const rootCheckbox = document.createElement("input");
+      rootCheckbox.type = "checkbox";
+      rootCheckbox.setAttribute("aria-label", "Activar todas las capas de la GDB");
+      rootCheckbox.addEventListener("click", (event) => event.stopPropagation());
+      rootSummary.append(rootCheckbox, document.createTextNode("GDB · 2026-11-30"));
+      rootTree.appendChild(rootSummary);
+      layersEl.appendChild(rootTree);
+
+      for (const [name, title] of [
+        ["Avaluos", "Avalúos"],
+        ["Cartografia_Catastral", "Cartografia_Catastral"],
+        ["Unidad_Espacial", "Unidad_Espacial"]
+      ]) {
+        const group = document.createElement("details");
+        group.className = "dataset";
+        group.dataset.dataset = name;
+        group.open = name === "Unidad_Espacial";
+        const summary = document.createElement("summary");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.setAttribute("aria-label", `Activar dataset ${title}`);
+        checkbox.addEventListener("click", (event) => event.stopPropagation());
+        summary.append(checkbox, document.createTextNode(title));
+        group.appendChild(summary);
+        rootTree.appendChild(group);
+        datasetControls.set(name, { group, checkbox, children: [] });
+        checkbox.addEventListener("change", () => {
+          const checked = checkbox.checked;
+          for (const child of datasetControls.get(name).children) {
+            if (child.disabled) continue;
+            child.checked = checked;
+            child.dispatchEvent(new Event("change"));
+          }
+          syncDatasetControls();
+        });
+      }
+
+      function syncDatasetControls() {
+        for (const { checkbox, children } of datasetControls.values()) {
+          const enabled = children.filter((child) => !child.disabled);
+          const checked = enabled.filter((child) => child.checked).length;
+          checkbox.disabled = enabled.length === 0;
+          checkbox.checked = enabled.length > 0 && checked === enabled.length;
+          checkbox.indeterminate = checked > 0 && checked < enabled.length;
+        }
+        const enabled = Array.from(datasetControls.values()).flatMap(
+          ({ children }) => children.filter((child) => !child.disabled)
+        );
+        const checked = enabled.filter((child) => child.checked).length;
+        rootCheckbox.checked = enabled.length > 0 && checked === enabled.length;
+        rootCheckbox.indeterminate = checked > 0 && checked < enabled.length;
+      }
+      rootCheckbox.addEventListener("change", () => {
+        const checked = rootCheckbox.checked;
+        for (const { children } of datasetControls.values()) {
+          for (const child of children) {
+            if (child.disabled) continue;
+            child.checked = checked;
+            child.dispatchEvent(new Event("change"));
+          }
+        }
+        syncDatasetControls();
+      });
+
+      function addLayerControl(layer, title, name, dataset, empty = false) {
+        const label = document.createElement("label");
+        label.className = "layer";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = layer.getVisible();
+        checkbox.dataset.layer = name;
+        checkbox.disabled = empty;
+        checkbox.addEventListener("change", () => {
+          layer.setVisible(checkbox.checked);
+          if (name === "predios") parcelLayer.setVisible(checkbox.checked);
+          if (name === "construcciones") buildingLayer.setVisible(checkbox.checked);
+          if (detailLayers[name]) loadViewport();
+          syncDatasetControls();
+        });
+        const text = document.createElement("span");
+        text.textContent = empty ? `${title} — sin registros` : title;
+        if (empty) label.classList.add("layer-empty");
+        label.append(checkbox, text);
+        const control = datasetControls.get(dataset);
+        control.group.appendChild(label);
+        control.children.push(checkbox);
+        syncDatasetControls();
+      }
+
+      function addressStyle(feature, resolution) {
+        const zoom = Math.log2(156543.03392804097 / resolution);
+        return new ol.style.Style({
+          image: new ol.style.Circle({
+            radius: 4,
+            fill: new ol.style.Fill({ color: "#087f8c" }),
+            stroke: new ol.style.Stroke({ color: "#fff", width: 1 })
+          }),
+          text: zoom >= 18 ? new ol.style.Text({
+            text: feature.get("direccion"), offsetY: -12,
+            font: "600 11px Arial",
+            fill: new ol.style.Fill({ color: "#07535b" }),
+            stroke: new ol.style.Stroke({ color: "#fff", width: 3 })
+          }) : undefined
+        });
+      }
+      function streetStyle(feature, resolution) {
+        const zoom = Math.log2(156543.03392804097 / resolution);
+        return new ol.style.Style({
+          stroke: new ol.style.Stroke({ color: "rgba(91, 83, 109, 0.48)", width: 1.8, lineDash: [8, 6] }),
+          text: zoom >= 16 ? new ol.style.Text({
+            text: feature.get("nomenclatura"), placement: "line",
+            font: "600 12px Arial",
+            fill: new ol.style.Fill({ color: "#40354f" }),
+            stroke: new ol.style.Stroke({ color: "#fff", width: 3 })
+          }) : undefined
+        });
+      }
+
+      for (const [name, title, styleLayer, zIndex, dataset, minZoom] of [
+        ["predios", "Predios / terrenos", parcelLayer, 20, "Unidad_Espacial", 16],
+        ["construcciones", "Construcciones", buildingLayer, 21, "Unidad_Espacial", 16],
+        ["unidades_construccion", "Unidades de construcción", buildingLayer, 22, "Unidad_Espacial", 16],
+        ["nomenclatura_vial", "Nomenclatura vial", null, 24, "Cartografia_Catastral", 14],
+        ["direcciones", "Direcciones", null, 35, "Cartografia_Catastral", 16]
+      ]) {
+        const layer = new ol.layer.Vector({
+          source: new ol.source.Vector(),
+          declutter: ["predios", "direcciones", "nomenclatura_vial"].includes(name),
+          style: name === "direcciones" ? addressStyle
+            : name === "nomenclatura_vial" ? streetStyle
+            : name === "unidades_construccion" ? new ol.style.Style({
+            fill: new ol.style.Fill({ color: "rgba(105, 86, 174, 0.2)" }),
+            stroke: new ol.style.Stroke({ color: "#6956ae", width: 1 })
+          }) : styleLayer.getStyle(),
+          visible: name !== "unidades_construccion",
+          zIndex,
+          minZoom: minZoom - 0.01
+        });
+        layer.set("title", title);
+        layer.set("loadZoom", minZoom);
+        detailLayers[name] = layer;
+        map.addLayer(layer);
+        addLayerControl(layer, title, name, dataset);
+      }
+
+      let viewportRequest = 0;
+      async function loadViewport() {
+        const request = ++viewportRequest;
+        if (map.getView().getZoom() < 14) {
+          for (const layer of Object.values(detailLayers)) layer.getSource().clear();
+          viewportStatus.textContent = "Acerque a zoom 14 para nomenclatura vial y a zoom 16 para predios, construcciones y direcciones.";
+          return;
+        }
+        const extent = ol.proj.transformExtent(
+          map.getView().calculateExtent(map.getSize()), "EPSG:3857", "EPSG:4326"
+        );
+        viewportStatus.textContent = "Cargando capas de la zona visible…";
+        const messages = await Promise.all(Object.entries(detailLayers).map(async ([name, layer]) => {
+          if (!layer.getVisible()) return null;
+          if (map.getView().getZoom() < layer.get("loadZoom")) {
+            layer.getSource().clear();
+            return `${layer.get("title")}: acercar a zoom ${layer.get("loadZoom")}`;
+          }
+          try {
+            const response = await visorFetch(`/api/features?layer=${name}&bbox=${extent.join(",")}`);
+            const payload = await response.json();
+            if (request !== viewportRequest) return null;
+            if (!response.ok) throw new Error(payload.error || `No se pudo cargar ${name}.`);
+            const features = reader.readFeatures(payload, { featureProjection: "EPSG:3857" });
+            layer.getSource().clear();
+            layer.getSource().addFeatures(features);
+            return `${name}: ${features.length}`;
+          } catch (error) {
+            if (request !== viewportRequest) return null;
+            layer.getSource().clear();
+            return `${name}: ${error.message}`;
+          }
+        }));
+        if (request === viewportRequest) viewportStatus.textContent = messages.filter(Boolean).join(" · ") || "Capas prediales desactivadas.";
+      }
+      map.on("moveend", loadViewport);
+
+      map.on("singleclick", async (event) => {
+        const request = ++parcelPopupRequest;
+        const hits = [];
+        map.forEachFeatureAtPixel(event.pixel, (feature, layer) => {
+          hits.push({ feature, layer });
+        }, { hitTolerance: 4 });
+        const parcel = hits.find(({ layer }) => layer === parcelLayer || layer === detailLayers.predios);
+        const building = hits.find(({ layer }) => layer === buildingLayer || layer === detailLayers.construcciones);
+        const unit = hits.find(({ layer }) => layer === detailLayers.unidades_construccion);
+        const address = hits.find(({ layer }) => layer === detailLayers.direcciones);
+        const street = hits.find(({ layer }) => layer === detailLayers.nomenclatura_vial);
+        const selected = parcel || address || unit || building || street || hits[0];
+        if (!selected) {
+          popup.setPosition(undefined);
+          popupEl.hidden = true;
+          return;
+        }
+        if (parcel) {
+          selectedParcelNpn = parcel.feature.get("npn");
+          selectedPredios = [parcel.feature];
+          document.getElementById("download-geojson").disabled = false;
+          document.getElementById("download-shapefile").disabled = false;
+          parcelLayer.changed();
+          detailLayers.predios.changed();
+          try {
+            await loadRegisterSupplement([parcel.feature]);
+          } catch (error) {
+            statusEl.textContent = `Predio seleccionado; no fue posible complementar los datos de R1/R2: ${error.message}`;
+          }
+          if (request !== parcelPopupRequest) return;
+          showParcelDetails(parcel.feature, event.coordinate);
+        } else {
+          if (request !== parcelPopupRequest) return;
+          showDetails(selected.feature, event.coordinate,
+            address ? "Dirección" : unit ? "Unidad de construcción" : building ? "Información de la construcción" : selected.layer.get("title"));
+        }
+      });
+
+      map.on("pointermove", (event) => {
+        if (!event.dragging) map.getTargetElement().style.cursor =
+          map.hasFeatureAtPixel(event.pixel, { hitTolerance: 4 }) ? "pointer" : "";
+      });
+
+      function configureCategories(layer, source, name, dataset) {
+        const zone = name.startsWith("zhf") || name.startsWith("zhg");
+        const field = name.startsWith("zhf") ? "codigo_zona_fisica"
+          : name.startsWith("zhg") ? "codigo_zona_geoeconomica" : "nombre";
+        const category = (feature) =>
+          String(feature.get(field) ?? "").trim().normalize("NFC") || "Sin información";
+        const names = [...new Set(source.getFeatures().map(category))]
+          .sort((a, b) => a.localeCompare(b, "es"));
+        const styles = new Map(names.map((value, index) => {
+          const hue = (index * 137.50776405 + 15) % 360;
+          const style = new ol.style.Style({
+            fill: new ol.style.Fill({ color: `hsla(${hue}, 62%, 61%, 0.25)` }),
+            stroke: new ol.style.Stroke({ color: `hsl(${hue}, 55%, 32%)`, width: 1.5 })
+          });
+          const labeled = style.clone();
+          if (value !== "Sin información") {
+            labeled.setText(new ol.style.Text({
+              text: zone ? `${name.startsWith("zhf") ? "ZHF" : "ZHG"} ${value}` : value,
+              font: zone ? "600 12px Arial" : "bold 13px Arial",
+              fill: new ol.style.Fill({ color: "#203442" }),
+              stroke: new ol.style.Stroke({ color: "#fff", width: 3 }),
+              overflow: false,
+              padding: [3, 3, 3, 3]
+            }));
+          }
+          return [value, { plain: style, labeled }];
+        }));
+        const minLabelZoom = !zone ? 11 : name.endsWith("_rural") ? 14 : 16;
+        layer.setStyle((feature, resolution) => {
+          const entry = styles.get(category(feature));
+          const zoom = Math.log2(156543.03392804097 / resolution);
+          return zoom >= minLabelZoom - 0.000001 ? entry.labeled : entry.plain;
+        });
+        const legend = document.createElement("details");
+        legend.className = "vereda-legend";
+        const summary = document.createElement("summary");
+        summary.textContent = zone
+          ? `Colores por zona (${names.length}) · etiquetas desde zoom ${minLabelZoom}`
+          : `Colores por nombre de vereda (${names.length}) · nombres desde zoom ${minLabelZoom}`;
+        const items = document.createElement("div");
+        items.className = "legend-items";
+        for (const name of names) {
+          const item = document.createElement("div");
+          item.className = "legend-item";
+          const swatch = document.createElement("span");
+          swatch.className = "legend-swatch";
+          swatch.style.backgroundColor = styles.get(name).plain.getFill().getColor();
+          const text = document.createElement("span");
+          text.textContent = name;
+          item.append(swatch, text);
+          items.appendChild(item);
+        }
+        legend.append(summary, items);
+        datasetControls.get(dataset).group.appendChild(legend);
+        legend.hidden = !layer.getVisible();
+        layer.on("change:visible", () => { legend.hidden = !layer.getVisible(); });
+      }
+
+      async function loadLayers() {
+        const response = await visorFetch("/api/layers");
+        if (!response.ok) throw new Error("No fue posible cargar las capas.");
+        const payload = await response.json();
+        for (const [name, item] of Object.entries(payload.layers)) {
+          if (!datasetControls.has(item.dataset)) continue;
+          const source = new ol.source.Vector({
+            features: reader.readFeatures(item.data, { featureProjection: "EPSG:3857" })
+          });
+          const zone = name.startsWith("zhf") || name.startsWith("zhg");
+          const empty = item.data.features.length === 0;
+          const layer = new ol.layer.Vector({
+            source,
+            declutter: name === "manzanas" || name === "veredas" || zone,
+            zIndex: 1,
+            visible: !zone && !empty,
+            style: name === "manzanas" ? (feature, resolution) => cadastralStyle(feature, resolution, false) : new ol.style.Style({
+              fill: new ol.style.Fill({ color: zone ? "rgba(56, 145, 108, 0.14)" : "rgba(61, 112, 151, 0.08)" }),
+              stroke: new ol.style.Stroke({ color: zone ? "#348668" : "#557c98", width: 1 })
+            })
+          });
+          layer.set("title", item.title);
+          layer.set("layerName", name);
+          if (name === "perimetro_urbano") urbanPerimeterLayer = layer;
+          map.addLayer(layer);
+          addLayerControl(layer, item.title, name, item.dataset, empty);
+          if (name === "veredas" || zone) configureCategories(layer, source, name, item.dataset);
+          if (name === "limite") {
+            const extent = source.getExtent();
+            if (Number.isFinite(extent[0])) map.getView().fit(extent, { padding: [30, 30, 30, 30], maxZoom: 13 });
+          }
+        }
+        statusEl.textContent = "Capas listas. Busque por número predial o dirección.";
+      }
+
+      document.getElementById("search-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        parcelPopupRequest += 1;
+        const query = document.getElementById("query").value.trim();
+        statusEl.textContent = "Buscando…";
+        selectedPredios = [];
+        document.getElementById("download-geojson").disabled = true;
+        document.getElementById("download-shapefile").disabled = true;
+        selectedParcelNpn = null;
+        parcelLayer.changed();
+        if (detailLayers.predios) detailLayers.predios.changed();
+        parcelSource.clear();
+        buildingSource.clear();
+        popup.setPosition(undefined);
+        popupEl.hidden = true;
+        detailsEl.textContent = "Consultando…";
+        try {
+          const response = await visorFetch(`/api/search?q=${encodeURIComponent(query)}`);
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || "La consulta no pudo completarse.");
+          const parcels = reader.readFeatures(payload.predios, { featureProjection: "EPSG:3857" });
+          const buildings = reader.readFeatures(payload.construcciones, { featureProjection: "EPSG:3857" });
+          selectedPredios = parcels;
+          parcelSource.addFeatures(parcels);
+          buildingSource.addFeatures(buildings);
+          let registerSupplementError = null;
+          if (parcels.length) {
+            try {
+              await loadRegisterSupplement(parcels);
+            } catch (error) {
+              registerSupplementError = error;
+            }
+          }
+          selectedParcelNpn = parcels[0]?.get("npn") ?? null;
+          parcelLayer.changed();
+          for (const name of ["predios", "construcciones"]) {
+            detailLayers[name].setVisible(true);
+            document.querySelector(`input[data-layer="${name}"]`).checked = true;
+          }
+          parcelLayer.setVisible(true);
+          buildingLayer.setVisible(true);
+          syncDatasetControls();
+          if (parcels.length) {
+            document.getElementById("download-geojson").disabled = false;
+            document.getElementById("download-shapefile").disabled = false;
+            const extent = parcelSource.getExtent();
+            map.getView().fit(extent, { padding: [45, 45, 45, 45], maxZoom: 19 });
+            const properties = parcelProperties(parcels[0], buildings);
+            detailsEl.replaceChildren(predialTable(properties, parcels[0]).section);
+          } else {
+            detailsEl.textContent = "No se encontraron predios para esta consulta.";
+          }
+          const resultStatus = parcels.length
+            ? `${parcels.length} predio(s) y ${buildings.length} geometría(s) de construcción.`
+            : "No se encontraron coincidencias.";
+          statusEl.textContent = registerSupplementError
+            ? `${resultStatus} No fue posible complementar los campos vacíos con R1/R2: ${registerSupplementError.message}`
+            : resultStatus;
+        } catch (error) {
+          statusEl.textContent = error.message;
+          detailsEl.textContent = "No fue posible completar la consulta.";
+        }
+      });
+
+      loadLayers().catch((error) => { statusEl.textContent = error.message; });
+    </script>
+  </body>
+</html>
